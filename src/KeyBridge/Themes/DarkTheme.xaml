@@ -1,0 +1,57 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <!-- Surfaces -->
+    <SolidColorBrush x:Key="WindowBgBrush" Color="#0B1120" />
+    <SolidColorBrush x:Key="SidebarBgBrush" Color="#111827" />
+    <SolidColorBrush x:Key="CardBgBrush" Color="#162032" />
+    <SolidColorBrush x:Key="CardHoverBgBrush" Color="#1E293B" />
+    <SolidColorBrush x:Key="SubtleSurfaceBrush" Color="#1E293B" />
+    <SolidColorBrush x:Key="InputBgBrush" Color="#0F172A" />
+
+    <!-- Borders -->
+    <SolidColorBrush x:Key="BorderBrushToken" Color="#263348" />
+    <SolidColorBrush x:Key="BorderStrongBrush" Color="#3B4D6B" />
+
+    <!-- Typography -->
+    <SolidColorBrush x:Key="TextPrimaryBrush" Color="#F8FAFC" />
+    <SolidColorBrush x:Key="TextSecondaryBrush" Color="#94A3B8" />
+    <SolidColorBrush x:Key="TextMutedBrush" Color="#64748B" />
+
+    <!-- Accent & Status -->
+    <SolidColorBrush x:Key="AccentBrush" Color="#3B82F6" />
+    <SolidColorBrush x:Key="AccentHoverBrush" Color="#2563EB" />
+    <SolidColorBrush x:Key="AccentPressedBrush" Color="#1D4ED8" />
+    <SolidColorBrush x:Key="AccentSoftBrush" Color="#172554" />
+    <SolidColorBrush x:Key="AccentSoftBorderBrush" Color="#1E40AF" />
+    <SolidColorBrush x:Key="AccentTextBrush" Color="#93C5FD" />
+
+    <SolidColorBrush x:Key="SuccessBrush" Color="#34D399" />
+    <SolidColorBrush x:Key="SuccessSoftBrush" Color="#064E3B" />
+    <SolidColorBrush x:Key="SuccessTextBrush" Color="#6EE7B7" />
+
+    <SolidColorBrush x:Key="WarningBrush" Color="#FBBF24" />
+    <SolidColorBrush x:Key="WarningSoftBrush" Color="#451A03" />
+    <SolidColorBrush x:Key="WarningTextBrush" Color="#FDE68A" />
+
+    <SolidColorBrush x:Key="DangerBrush" Color="#F87171" />
+    <SolidColorBrush x:Key="DangerSoftBrush" Color="#450A0A" />
+    <SolidColorBrush x:Key="DangerTextBrush" Color="#FCA5A5" />
+
+    <!-- Tactile Keycaps -->
+    <SolidColorBrush x:Key="KeycapBgBrush" Color="#0F172A" />
+    <SolidColorBrush x:Key="KeycapBorderBrush" Color="#334155" />
+    <SolidColorBrush x:Key="KeycapTextBrush" Color="#E2E8F0" />
+
+    <SolidColorBrush x:Key="KeycapAccentBgBrush" Color="#172554" />
+    <SolidColorBrush x:Key="KeycapAccentBorderBrush" Color="#3B82F6" />
+    <SolidColorBrush x:Key="KeycapAccentTextBrush" Color="#BFDBFE" />
+
+    <!-- Toggle & Scrollbar -->
+    <SolidColorBrush x:Key="ToggleOffBgBrush" Color="#334155" />
+    <SolidColorBrush x:Key="ToggleThumbBrush" Color="#F8FAFC" />
+    <SolidColorBrush x:Key="ScrollThumbBrush" Color="#334155" />
+    <SolidColorBrush x:Key="ScrollThumbHoverBrush" Color="#475569" />
+    <SolidColorBrush x:Key="NavHoverBgBrush" Color="#1E293B" />
+    <SolidColorBrush x:Key="NavSelectedBgBrush" Color="#172554" />
+    <SolidColorBrush x:Key="CaptionHoverBrush" Color="#1E293B" />
+</ResourceDictionary>

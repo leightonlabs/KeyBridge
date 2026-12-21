@@ -1,0 +1,247 @@
+<Window x:Class="KeyBridge.Views.RuleEditorDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:controls="clr-namespace:KeyBridge.Controls"
+        Title="编辑按键映射"
+        Width="610"
+        Height="535"
+        WindowStyle="None"
+        AllowsTransparency="True"
+        Background="Transparent"
+        ResizeMode="NoResize"
+        WindowStartupLocation="CenterOwner"
+        ShowInTaskbar="False">
+    <Border Margin="12"
+            CornerRadius="14"
+            Background="{DynamicResource CardBgBrush}"
+            BorderBrush="{DynamicResource BorderStrongBrush}"
+            BorderThickness="1">
+        <Border.Effect>
+            <DropShadowEffect BlurRadius="24" ShadowDepth="6" Opacity="0.24" Color="#000000" />
+        </Border.Effect>
+
+        <Grid Margin="24,20,24,20">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+
+            <!-- Header -->
+            <Grid Grid.Row="0" MouseLeftButtonDown="Header_MouseLeftButtonDown" Background="Transparent">
+                <StackPanel>
+                    <TextBlock x:Name="DialogTitleText"
+                               Text="添加按键映射"
+                               FontSize="18"
+                               FontWeight="Bold"
+                               Foreground="{DynamicResource TextPrimaryBrush}" />
+                    <TextBlock Text="点击下方录制框后直接按下键盘按键或组合键，支持单键与多键自由组合"
+                               FontSize="12.5"
+                               Margin="0,4,0,0"
+                               Foreground="{DynamicResource TextSecondaryBrush}" />
+                </StackPanel>
+                <Button HorizontalAlignment="Right"
+                        VerticalAlignment="Top"
+                        Style="{StaticResource GhostIconButtonStyle}"
+                        Click="CancelButton_Click"
+                        ToolTip="关闭">
+                    <Path Data="M 0,0 L 10,10 M 10,0 L 0,10"
+                          Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                          StrokeThickness="1.6"
+                          StrokeStartLineCap="Round"
+                          StrokeEndLineCap="Round" />
+                </Button>
+            </Grid>
+
+            <!-- Key Capture Stage -->
+            <Grid Grid.Row="1" Margin="0,20,0,0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="46" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+
+                <!-- Trigger Capture Box -->
+                <StackPanel Grid.Column="0">
+                    <Grid Margin="0,0,0,7">
+                        <TextBlock Text="触发按键（你按下的键）"
+                                   FontSize="12.5"
+                                   FontWeight="SemiBold"
+                                   Foreground="{DynamicResource TextSecondaryBrush}" />
+                        <TextBlock x:Name="TriggerStatusLabel"
+                                   HorizontalAlignment="Right"
+                                   Text="点击录制"
+                                   FontSize="11.5"
+                                   FontWeight="Medium"
+                                   Foreground="{DynamicResource AccentTextBrush}" />
+                    </Grid>
+                    <Border x:Name="TriggerCaptureBorder"
+                            Height="82"
+                            CornerRadius="11"
+                            Background="{DynamicResource SubtleSurfaceBrush}"
+                            BorderBrush="{DynamicResource BorderStrongBrush}"
+                            BorderThickness="1.5"
+                            Cursor="Hand"
+                            MouseLeftButtonDown="TriggerCaptureBorder_MouseLeftButtonDown">
+                        <Grid>
+                            <StackPanel x:Name="TriggerDisplayStack"
+                                        HorizontalAlignment="Center"
+                                        VerticalAlignment="Center">
+                                <controls:KeycapChain x:Name="TriggerKeycaps"
+                                                      HorizontalAlignment="Center"
+                                                      Placeholder="点击此处并按下触发键" />
+                                <TextBlock x:Name="TriggerHintText"
+                                           Text="如 Num 1、Alt+Q、F2"
+                                           FontSize="11"
+                                           Margin="0,6,0,0"
+                                           HorizontalAlignment="Center"
+                                           Foreground="{DynamicResource TextMutedBrush}" />
+                            </StackPanel>
+                        </Grid>
+                    </Border>
+                </StackPanel>
+
+                <!-- Arrow -->
+                <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,22,0,0">
+                    <Border Width="32" Height="32" CornerRadius="16" Background="{DynamicResource AccentSoftBrush}" HorizontalAlignment="Center">
+                        <Path Data="M 0,5 L 11,5 M 7,1 L 11,5 L 7,9"
+                              Stroke="{DynamicResource AccentBrush}"
+                              StrokeThickness="1.8"
+                              StrokeStartLineCap="Round"
+                              StrokeEndLineCap="Round"
+                              StrokeLineJoin="Round"
+                              HorizontalAlignment="Center"
+                              VerticalAlignment="Center" />
+                    </Border>
+                </StackPanel>
+
+                <!-- Target Capture Box -->
+                <StackPanel Grid.Column="2">
+                    <Grid Margin="0,0,0,7">
+                        <TextBlock Text="映射输出（实际执行的快捷键）"
+                                   FontSize="12.5"
+                                   FontWeight="SemiBold"
+                                   Foreground="{DynamicResource TextSecondaryBrush}" />
+                        <TextBlock x:Name="TargetStatusLabel"
+                                   HorizontalAlignment="Right"
+                                   Text="点击录制"
+                                   FontSize="11.5"
+                                   FontWeight="Medium"
+                                   Foreground="{DynamicResource AccentTextBrush}" />
+                    </Grid>
+                    <Border x:Name="TargetCaptureBorder"
+                            Height="82"
+                            CornerRadius="11"
+                            Background="{DynamicResource SubtleSurfaceBrush}"
+                            BorderBrush="{DynamicResource BorderStrongBrush}"
+                            BorderThickness="1.5"
+                            Cursor="Hand"
+                            MouseLeftButtonDown="TargetCaptureBorder_MouseLeftButtonDown">
+                        <Grid>
+                            <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+                                <controls:KeycapChain x:Name="TargetKeycaps"
+                                                      IsAccent="True"
+                                                      HorizontalAlignment="Center"
+                                                      Placeholder="点击此处并按下目标组合" />
+                                <TextBlock x:Name="TargetHintText"
+                                           Text="如 Ctrl+C、Ctrl+V、Ctrl+Shift+V"
+                                           FontSize="11"
+                                           Margin="0,6,0,0"
+                                           HorizontalAlignment="Center"
+                                           Foreground="{DynamicResource TextMutedBrush}" />
+                            </StackPanel>
+                        </Grid>
+                    </Border>
+                </StackPanel>
+            </Grid>
+
+            <!-- Quick Numpad Trigger Chips -->
+            <StackPanel Grid.Row="2" Margin="0,16,0,0">
+                <TextBlock Text="快捷选择触发键（小键盘常用键）"
+                           FontSize="12"
+                           FontWeight="SemiBold"
+                           Foreground="{DynamicResource TextSecondaryBrush}"
+                           Margin="0,0,0,7" />
+                <WrapPanel>
+                    <Button Content="Num 1" Tag="NUM1" Style="{StaticResource ChipButtonStyle}" Margin="0,0,6,6" Click="QuickTrigger_Click" />
+                    <Button Content="Num 2" Tag="NUM2" Style="{StaticResource ChipButtonStyle}" Margin="0,0,6,6" Click="QuickTrigger_Click" />
+                    <Button Content="Num 3" Tag="NUM3" Style="{StaticResource ChipButtonStyle}" Margin="0,0,6,6" Click="QuickTrigger_Click" />
+                    <Button Content="Num 4" Tag="NUM4" Style="{StaticResource ChipButtonStyle}" Margin="0,0,6,6" Click="QuickTrigger_Click" />
+                    <Button Content="Num 5" Tag="NUM5" Style="{StaticResource ChipButtonStyle}" Margin="0,0,6,6" Click="QuickTrigger_Click" />
+                    <Button Content="Num 6" Tag="NUM6" Style="{StaticResource ChipButtonStyle}" Margin="0,0,6,6" Click="QuickTrigger_Click" />
+                    <Button Content="Num 0" Tag="NUM0" Style="{StaticResource ChipButtonStyle}" Margin="0,0,6,6" Click="QuickTrigger_Click" />
+                    <Button Content="Num +" Tag="NUMADD" Style="{StaticResource ChipButtonStyle}" Margin="0,0,6,6" Click="QuickTrigger_Click" />
+                    <Button Content="Num -" Tag="NUMSUB" Style="{StaticResource ChipButtonStyle}" Margin="0,0,6,6" Click="QuickTrigger_Click" />
+                </WrapPanel>
+            </StackPanel>
+
+            <!-- Quick Target Combo Chips -->
+            <StackPanel Grid.Row="3" Margin="0,10,0,0">
+                <TextBlock Text="快捷选择常用目标组合"
+                           FontSize="12"
+                           FontWeight="SemiBold"
+                           Foreground="{DynamicResource TextSecondaryBrush}"
+                           Margin="0,0,0,7" />
+                <WrapPanel>
+                    <Button Content="复制 Ctrl+C" Tag="COPY" Style="{StaticResource ChipButtonStyle}" Margin="0,0,6,6" Click="QuickTarget_Click" />
+                    <Button Content="粘贴 Ctrl+V" Tag="PASTE" Style="{StaticResource ChipButtonStyle}" Margin="0,0,6,6" Click="QuickTarget_Click" />
+                    <Button Content="剪切 Ctrl+X" Tag="CUT" Style="{StaticResource ChipButtonStyle}" Margin="0,0,6,6" Click="QuickTarget_Click" />
+                    <Button Content="撤销 Ctrl+Z" Tag="UNDO" Style="{StaticResource ChipButtonStyle}" Margin="0,0,6,6" Click="QuickTarget_Click" />
+                    <Button Content="全选 Ctrl+A" Tag="SELECTALL" Style="{StaticResource ChipButtonStyle}" Margin="0,0,6,6" Click="QuickTarget_Click" />
+                    <Button Content="保存 Ctrl+S" Tag="SAVE" Style="{StaticResource ChipButtonStyle}" Margin="0,0,6,6" Click="QuickTarget_Click" />
+                    <Button Content="纯文本粘贴 Ctrl+Shift+V" Tag="PASTEPLAIN" Style="{StaticResource ChipButtonStyle}" Margin="0,0,6,6" Click="QuickTarget_Click" />
+                    <Button Content="剪贴板 Win+V" Tag="WINV" Style="{StaticResource ChipButtonStyle}" Margin="0,0,6,6" Click="QuickTarget_Click" />
+                </WrapPanel>
+            </StackPanel>
+
+            <!-- Rule Name & Validation -->
+            <StackPanel Grid.Row="4" Margin="0,12,0,0">
+                <TextBlock Text="规则名称（可选，留空自动生成）"
+                           FontSize="12"
+                           FontWeight="SemiBold"
+                           Foreground="{DynamicResource TextSecondaryBrush}"
+                           Margin="0,0,0,6" />
+                <TextBox x:Name="RuleNameTextBox"
+                         Style="{StaticResource FluentTextBoxStyle}"
+                         MaxLength="40" />
+
+                <Border x:Name="ValidationBanner"
+                        Visibility="Collapsed"
+                        Margin="0,10,0,0"
+                        Padding="11,8"
+                        CornerRadius="8"
+                        Background="{DynamicResource WarningSoftBrush}">
+                    <TextBlock x:Name="ValidationText"
+                               FontSize="12"
+                               TextWrapping="Wrap"
+                               Foreground="{DynamicResource WarningTextBrush}" />
+                </Border>
+            </StackPanel>
+
+            <!-- Action Footer -->
+            <Grid Grid.Row="5" Margin="0,14,0,0">
+                <Button x:Name="StopRecordButton"
+                        Content="停止录制"
+                        Visibility="Collapsed"
+                        HorizontalAlignment="Left"
+                        Style="{StaticResource SecondaryButtonStyle}"
+                        Click="StopRecordButton_Click" />
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                    <Button Content="取消"
+                            Style="{StaticResource SecondaryButtonStyle}"
+                            Margin="0,0,10,0"
+                            Width="86"
+                            Click="CancelButton_Click" />
+                    <Button x:Name="SaveButton"
+                            Content="保存映射"
+                            Style="{StaticResource PrimaryButtonStyle}"
+                            Width="108"
+                            Click="SaveButton_Click" />
+                </StackPanel>
+            </Grid>
+        </Grid>
+    </Border>
+</Window>

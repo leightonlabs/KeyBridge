@@ -1,0 +1,64 @@
+name: Build and Release KeyBridge
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-release:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup .NET SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Extract version from tag
+        id: ver
+        shell: pwsh
+        run: |
+          if ("${{ github.ref }}" -like "refs/tags/v*") {
+            $tag = "${{ github.ref_name }}"
+            $num = $tag.TrimStart('v')
+          } else {
+            $tag = "v1.0.0-dev"
+            $num = "1.0.0"
+          }
+          echo "tag=$tag" >> $env:GITHUB_OUTPUT
+          echo "num=$num" >> $env:GITHUB_OUTPUT
+
+      - name: Build Release EXE
+        shell: pwsh
+        run: |
+          dotnet build src/KeyBridge/KeyBridge.csproj -c Release -p:Version=${{ steps.ver.outputs.num }} -p:DebugType=none -p:DebugSymbols=false
+
+      - name: Package Portable Archive
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path dist | Out-Null
+          Copy-Item "src/KeyBridge/bin/Release/net48/KeyBridge.exe" "dist/KeyBridge.exe"
+          Compress-Archive -Path "dist/KeyBridge.exe","README.md","LICENSE" -DestinationPath "dist/KeyBridge-${{ steps.ver.outputs.tag }}-win-x64-portable.zip" -Force
+
+      - name: Upload Build Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: KeyBridge-${{ steps.ver.outputs.tag }}
+          path: dist/*
+
+      - name: Create GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          name: KeyBridge ${{ steps.ver.outputs.tag }}
+          generate_release_notes: true
+          files: |
+            dist/KeyBridge.exe
+            dist/KeyBridge-${{ steps.ver.outputs.tag }}-win-x64-portable.zip
