@@ -18,9 +18,11 @@ namespace KeyBridge.Services
         public const string GitHubRepo = "KeyBridge";
         public const string RepoUrl = "https://github.com/" + GitHubOwner + "/" + GitHubRepo;
         public const string ReleasesPageUrl = RepoUrl + "/releases";
+        public const string LatestReleaseWebUrl = ReleasesPageUrl + "/latest";
         public const string LatestReleaseApiUrl = "https://api.github.com/repos/" + GitHubOwner + "/" + GitHubRepo + "/releases/latest";
 
         private static readonly HttpClient HttpClientInstance;
+        private static readonly HttpClient NoRedirectClient;
 
         static UpdateService()
         {
@@ -38,6 +40,13 @@ namespace KeyBridge.Services
             };
             HttpClientInstance.DefaultRequestHeaders.UserAgent.ParseAdd($"KeyBridge/{GetCurrentVersionString()}");
             HttpClientInstance.DefaultRequestHeaders.Accept.ParseAdd("application/vnd.github+json");
+
+            var noRedirectHandler = new HttpClientHandler { AllowAutoRedirect = false };
+            NoRedirectClient = new HttpClient(noRedirectHandler)
+            {
+                Timeout = TimeSpan.FromSeconds(12)
+            };
+            NoRedirectClient.DefaultRequestHeaders.UserAgent.ParseAdd($"KeyBridge/{GetCurrentVersionString()}");
         }
 
         public static string GetCurrentVersionString()
@@ -75,6 +84,13 @@ namespace KeyBridge.Services
 
                     if (!response.IsSuccessStatusCode)
                     {
+                        // GitHub API may return 403/429 on shared proxy IPs; fall back to Web /releases/latest redirect
+                        var fallback = await TryCheckViaWebRedirectAsync(currentStr).ConfigureAwait(false);
+                        if (fallback != null)
+                        {
+                            return fallback;
+                        }
+
                         return new ReleaseCheckResult
                         {
                             Success = false,
@@ -140,6 +156,62 @@ namespace KeyBridge.Services
                     ErrorMessage = "检查更新失败：" + ex.Message
                 };
             }
+        }
+
+        private static async Task<ReleaseCheckResult> TryCheckViaWebRedirectAsync(string currentStr)
+        {
+            try
+            {
+                using (var req = new HttpRequestMessage(HttpMethod.Head, LatestReleaseWebUrl))
+                using (var resp = await NoRedirectClient.SendAsync(req).ConfigureAwait(false))
+                {
+                    if ((int)resp.StatusCode >= 300 && (int)resp.StatusCode < 400 && resp.Headers.Location != null)
+                    {
+                        string location = resp.Headers.Location.IsAbsoluteUri
+                            ? resp.Headers.Location.AbsoluteUri
+                            : new Uri(new Uri(RepoUrl), resp.Headers.Location).AbsoluteUri;
+
+                        var tagMatch = Regex.Match(location, @"/releases/tag/([^/?#]+)", RegexOptions.IgnoreCase);
+                        if (tagMatch.Success)
+                        {
+                            string tag = Uri.UnescapeDataString(tagMatch.Groups[1].Value);
+                            Version currentVer = GetCurrentVersion();
+                            Version latestVer = ParseVersion(tag);
+
+                            return new ReleaseCheckResult
+                            {
+                                Success = true,
+                                HasUpdate = latestVer > currentVer,
+                                CurrentVersion = currentStr,
+                                LatestVersion = tag.TrimStart('v', 'V'),
+                                ReleaseName = $"KeyBridge {tag}",
+                                ReleaseNotes = "点击下方按钮前往 GitHub Releases 页面查看详细更新日志并下载最新版。",
+                                ReleaseUrl = location
+                            };
+                        }
+
+                        // Redirected back to /releases (no releases published yet)
+                        if (location.EndsWith("/releases", StringComparison.OrdinalIgnoreCase))
+                        {
+                            return new ReleaseCheckResult
+                            {
+                                Success = true,
+                                HasUpdate = false,
+                                NoReleaseYet = true,
+                                CurrentVersion = currentStr,
+                                LatestVersion = currentStr,
+                                ReleaseUrl = ReleasesPageUrl,
+                                ReleaseNotes = "仓库尚未发布更新版本，当前已是最新本地构建。"
+                            };
+                        }
+                    }
+                }
+            }
+            catch
+            {
+                // Ignore fallback failure and let caller report original error
+            }
+            return null;
         }
 
         public static void OpenReleasesPage(string targetUrl = null)
