@@ -42,8 +42,28 @@ namespace KeyBridge.Models
         [DataMember(Order = 7)]
         public KeyCombo ToggleHotkey { get; set; } = new KeyCombo(KeyCodeHelper.VK_P, ctrl: true, alt: true);
 
-        [DataMember(Order = 8)]
+        [DataMember(Order = 8, IsRequired = true)]
         public List<MappingRule> Rules { get; set; } = new List<MappingRule>();
+
+        // DataContractJsonSerializer bypasses property initializers for missing fields.
+        [OnDeserializing]
+        private void SetLegacyDefaults(StreamingContext context)
+        {
+            GlobalEnabled = true;
+            MinimizeToTrayOnClose = true;
+            AutoCheckUpdate = true;
+            ToggleHotkey = new KeyCombo(KeyCodeHelper.VK_P, ctrl: true, alt: true);
+        }
+
+        internal AppSettings WithMappings(AppSettings source)
+        {
+            var copy = (AppSettings)MemberwiseClone();
+            copy.GlobalEnabled = source.GlobalEnabled;
+            copy.NumpadMode = source.NumpadMode;
+            copy.ToggleHotkey = source.ToggleHotkey.Clone();
+            copy.Rules = source.Rules.ConvertAll(rule => rule.Clone());
+            return copy;
+        }
 
         public static AppSettings CreateDefault()
         {

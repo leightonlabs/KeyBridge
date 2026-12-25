@@ -11,6 +11,7 @@ dist/
 
 # User runtime config
 KeyBridge.config.json
+KeyBridge.config.json.*
 *.log
 
 # OS files

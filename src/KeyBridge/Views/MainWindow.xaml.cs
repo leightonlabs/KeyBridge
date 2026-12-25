@@ -26,7 +26,10 @@ namespace KeyBridge.Views
         private ReleaseCheckResult _latestReleaseResult;
         private int _sessionTriggerCount;
         private bool _forceClosing;
-        private bool _isRecordingToggleHotkey;
+        private readonly WindowRecording _recording;
+        private bool _showUpdateDialog;
+        private Task _checkInProgress;
+        internal Func<Task<ReleaseCheckResult>> RequestUpdate { get; set; }
         private bool _uiInitialized;
 
         public MainWindow(
@@ -44,12 +47,21 @@ namespace KeyBridge.Views
 
             SourceInitialized += (s, e) => ThemeService.ApplyWindowChromeAttributes(this, ThemeService.IsCurrentlyDark);
             Closing += MainWindow_Closing;
-            Loaded += MainWindow_Loaded;
+            _recording = new WindowRecording(this, hookEngine);
+            RequestUpdate = _updateService.CheckForUpdatesAsync;
+
+            _hookEngine.DispatchFailed += reason => Dispatcher.BeginInvoke(new Action(() =>
+            {
+                if (_forceClosing) return;
+                LastTriggeredText.Text = reason;
+                _trayService.ShowNotification("KeyBridge 映射异常", reason);
+            }));
 
             _hookEngine.GlobalEnabledToggledByHotkey += enabled =>
             {
                 Dispatcher.BeginInvoke(new Action(() =>
                 {
+                    if (_forceClosing || _hookEngine.GlobalEnabled != enabled || _settings.GlobalEnabled == enabled) return;
                     _settings.GlobalEnabled = enabled;
                     SaveSettings();
                     RefreshEngineStatusUI();
@@ -75,7 +87,7 @@ namespace KeyBridge.Views
             _uiInitialized = true;
         }
 
-        private void MainWindow_Loaded(object sender, RoutedEventArgs e)
+        internal void CheckForUpdatesOnStartup()
         {
             if (_settings.AutoCheckUpdate)
             {
@@ -85,6 +97,7 @@ namespace KeyBridge.Views
 
         private void MainWindow_Closing(object sender, System.ComponentModel.CancelEventArgs e)
         {
+            StopToggleHotkeyRecording();
             if (!_forceClosing && _settings.MinimizeToTrayOnClose)
             {
                 e.Cancel = true;
@@ -175,14 +188,17 @@ namespace KeyBridge.Views
 
         private void RefreshEngineStatusUI()
         {
-            bool enabled = _settings.GlobalEnabled;
+            bool installed = _hookEngine.IsHookInstalled;
+            bool enabled = installed && _settings.GlobalEnabled;
             MasterToggleSwitch.IsChecked = enabled;
-            EngineStatusTitle.Text = enabled ? "全局运行中" : "映射已暂停";
+            EngineStatusTitle.Text = !installed ? "键盘监听失败" : enabled ? "全局运行中" : "映射已暂停";
             EngineStatusDot.SetResourceReference(System.Windows.Shapes.Shape.FillProperty, enabled ? "SuccessBrush" : "WarningBrush");
 
             string toggleText = _settings.ToggleHotkey?.DisplayText ?? "Ctrl + Alt + P";
             SidebarHotkeyHint.Text = $"快捷开关：{toggleText}";
-            FooterTipText.Text = $"原有 Ctrl+C / Ctrl+V 保持可用 · 按 {toggleText} 可随时一键暂停/恢复映射";
+            FooterTipText.Text = installed
+                ? $"原有 Ctrl+C / Ctrl+V 保持可用 · 按 {toggleText} 可随时一键暂停/恢复映射"
+                : "键盘监听启动失败，请点击映射开关重试。";
         }
 
         private void UpdateEmptyStateAndStats()
@@ -206,7 +222,23 @@ namespace KeyBridge.Views
             SaveSettings();
             UpdateEmptyStateAndStats();
             RefreshEngineStatusUI();
-            _trayService.UpdateState(_settings.GlobalEnabled);
+            _trayService.UpdateState(_settings.GlobalEnabled, _hookEngine.IsHookInstalled);
+        }
+
+        // Import, reset, template and hotkey changes must not touch live state until
+        // validation and replacement of the configuration file have succeeded.
+        internal void CommitMappings(AppSettings changes)
+        {
+            var next = _settings.WithMappings(changes);
+            _configService.Save(next);
+            _settings.Rules = next.Rules;
+            _settings.NumpadMode = next.NumpadMode;
+            _settings.ToggleHotkey = next.ToggleHotkey;
+            _settings.GlobalEnabled = next.GlobalEnabled;
+            _hookEngine.UpdateSettings(_settings);
+            LoadRulesToCollection();
+            InitializeUIState();
+            _trayService.UpdateState(_settings.GlobalEnabled, _hookEngine.IsHookInstalled);
         }
 
         private void SaveSettings()
@@ -223,7 +255,22 @@ namespace KeyBridge.Views
 
         public void ToggleGlobalFromExternal()
         {
-            _settings.GlobalEnabled = !_settings.GlobalEnabled;
+            SetGlobalEnabled(!_hookEngine.IsHookInstalled || !_settings.GlobalEnabled);
+        }
+
+        private void SetGlobalEnabled(bool enabled)
+        {
+            if (enabled && !_hookEngine.IsHookInstalled)
+            {
+                _hookEngine.Start(_settings);
+                if (!_hookEngine.IsHookInstalled)
+                {
+                    RefreshEngineStatusUI();
+                    _trayService.ShowNotification("KeyBridge 监听失败", "无法启动键盘监听，请稍后重试。");
+                    return;
+                }
+            }
+            _settings.GlobalEnabled = enabled;
             SyncAndSave();
         }
 
@@ -279,8 +326,7 @@ namespace KeyBridge.Views
 
         private void MasterToggleSwitch_Click(object sender, RoutedEventArgs e)
         {
-            _settings.GlobalEnabled = MasterToggleSwitch.IsChecked == true;
-            SyncAndSave();
+            SetGlobalEnabled(MasterToggleSwitch.IsChecked == true);
         }
 
         private void AddRuleButton_Click(object sender, RoutedEventArgs e)
@@ -346,27 +392,19 @@ namespace KeyBridge.Views
                     break;
             }
 
-            bool changed = false;
-            foreach (var preset in presets)
+            if (presets.Count == 0) return;
+            try
             {
-                var existing = _rules.FirstOrDefault(r => r.Trigger != null && r.Trigger.EqualsCombo(preset.Trigger));
-                if (existing != null)
-                {
-                    existing.Enabled = true;
-                    existing.Target = preset.Target;
-                    existing.Name = preset.Name;
-                    existing.RefreshDisplay();
-                }
-                else
-                {
-                    _rules.Add(preset);
-                }
-                changed = true;
+                var next = RuleChanges.ApplyPresets(_settings, presets, out var replacements);
+                if (replacements.Count > 0 && MessageBox.Show(this,
+                    "模板将覆盖并启用以下规则，是否继续？\n\n" + string.Join("\n", replacements),
+                    "应用快捷模板", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes)
+                    return;
+                CommitMappings(next);
             }
-
-            if (changed)
+            catch (Exception ex)
             {
-                SyncAndSave();
+                MessageBox.Show(this, ex.Message, "无法应用快捷模板", MessageBoxButton.OK, MessageBoxImage.Warning);
             }
         }
 
@@ -428,39 +466,42 @@ namespace KeyBridge.Views
 
         private void RecordToggleHotkeyButton_Click(object sender, RoutedEventArgs e)
         {
-            if (_isRecordingToggleHotkey)
+            if (_recording.Active)
             {
-                StopToggleHotkeyRecording();
+                _recording.Stop();
                 return;
             }
-
-            _isRecordingToggleHotkey = true;
             RecordToggleHotkeyButton.Content = "请按下新组合键...";
-
-            _hookEngine.StartRecording(captured =>
-            {
-                Dispatcher.BeginInvoke(new Action(() =>
-                {
-                    _isRecordingToggleHotkey = false;
-                    RecordToggleHotkeyButton.Content = "修改快捷键";
-
-                    if (captured != null && captured.IsValid)
-                    {
-                        _settings.ToggleHotkey = captured;
-                        ToggleHotkeyKeycaps.Tokens = captured.GetDisplayTokens();
-                        SyncAndSave();
-                    }
-                }));
-            });
+            _recording.Start(ApplyRecordedToggle, () => RecordToggleHotkeyButton.Content = "修改快捷键");
         }
 
-        private void StopToggleHotkeyRecording()
+        private void ApplyRecordedToggle(KeyCombo captured)
         {
-            if (!_isRecordingToggleHotkey) return;
-            _isRecordingToggleHotkey = false;
-            _hookEngine.StopRecording();
-            RecordToggleHotkeyButton.Content = "修改快捷键";
+            if (captured.EqualsCombo(_settings.ToggleHotkey)) return;
+            var conflict = _rules.FirstOrDefault(r => r.Trigger.EqualsCombo(captured));
+            if (conflict != null)
+            {
+                MessageBox.Show(this, $"「{captured.DisplayText}」已用于规则「{conflict.Name}」，请更换快捷键。",
+                    "快捷键冲突", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+            if (!captured.HasModifiers && MessageBox.Show(this,
+                $"将「{captured.DisplayText}」设为暂停键后，即使暂停映射，该键也会用于切换开关。是否继续？",
+                "确认单键开关", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes)
+                return;
+            try
+            {
+                var next = _settings.WithMappings(_settings);
+                next.ToggleHotkey = captured;
+                CommitMappings(next);
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(this, ex.Message, "无法保存快捷键", MessageBoxButton.OK, MessageBoxImage.Warning);
+            }
         }
+
+        private void StopToggleHotkeyRecording() => _recording.Stop();
 
         private void ThemeRadio_Click(object sender, RoutedEventArgs e)
         {
@@ -501,21 +542,20 @@ namespace KeyBridge.Views
             var dlg = new OpenFileDialog
             {
                 Title = "导入 KeyBridge 配置文件",
-                Filter = "JSON 配置文件 (*.json)|*.json"
+                Filter = "KeyBridge 配置与备份 (*.json, *.json.bak)|*.json;*.json.bak"
             };
             if (dlg.ShowDialog(this) == true)
             {
                 try
                 {
                     var imported = _configService.ImportFromFile(dlg.FileName);
-                    _settings.GlobalEnabled = imported.GlobalEnabled;
-                    _settings.NumpadMode = imported.NumpadMode;
-                    _settings.ToggleHotkey = imported.ToggleHotkey;
-                    _settings.Rules = imported.Rules;
-
-                    LoadRulesToCollection();
-                    InitializeUIState();
-                    SyncAndSave();
+                    string summary = imported.Rules.Count == 0 ? "导入后将清空所有映射规则。"
+                        : $"将用 {imported.Rules.Count} 条规则替换当前的 {_rules.Count} 条规则。";
+                    if (MessageBox.Show(this, summary + $"\n暂停键设为 {imported.ToggleHotkey.DisplayText}，" +
+                        $"并同步小键盘模式和全局开关（{(imported.GlobalEnabled ? "启用" : "暂停")}）。是否继续？",
+                        "导入配置", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes)
+                        return;
+                    CommitMappings(imported);
                     MessageBox.Show(this, $"成功导入 {_rules.Count} 条映射规则。", "KeyBridge", MessageBoxButton.OK, MessageBoxImage.Information);
                 }
                 catch (Exception ex)
@@ -536,10 +576,16 @@ namespace KeyBridge.Views
 
             if (confirm == MessageBoxResult.Yes)
             {
-                var def = AppSettings.CreateDefault();
-                _settings.Rules = def.Rules;
-                LoadRulesToCollection();
-                SyncAndSave();
+                try
+                {
+                    var next = _settings.WithMappings(_settings);
+                    next.Rules = AppSettings.CreateDefault().Rules;
+                    CommitMappings(next);
+                }
+                catch (Exception ex)
+                {
+                    MessageBox.Show(this, ex.Message, "无法恢复默认规则", MessageBoxButton.OK, MessageBoxImage.Warning);
+                }
             }
         }
 
@@ -579,7 +625,18 @@ namespace KeyBridge.Views
             }
         }
 
-        private async Task CheckForUpdatesInternalAsync(bool userInitiated)
+        private Task CheckForUpdatesInternalAsync(bool userInitiated)
+        {
+            if (_checkInProgress != null && !_checkInProgress.IsCompleted)
+            {
+                _showUpdateDialog |= userInitiated;
+                return _checkInProgress;
+            }
+            _showUpdateDialog = userInitiated;
+            return _checkInProgress = RunUpdateCheckAsync();
+        }
+
+        private async Task RunUpdateCheckAsync()
         {
             CheckUpdateButton.IsEnabled = false;
             CheckUpdateButton.Content = "正在检查更新...";
@@ -587,7 +644,8 @@ namespace KeyBridge.Views
             UpdateStatusDetail.Text = UpdateService.LatestReleaseApiUrl;
             UpdateStatusDot.SetResourceReference(System.Windows.Shapes.Shape.FillProperty, "AccentBrush");
 
-            var result = await _updateService.CheckForUpdatesAsync();
+            var result = await RequestUpdate();
+            if (_forceClosing) return;
             _latestReleaseResult = result;
 
             CheckUpdateButton.IsEnabled = true;
@@ -611,7 +669,7 @@ namespace KeyBridge.Views
                 UpdateBanner.Visibility = Visibility.Visible;
                 UpdateNavDot.Visibility = Visibility.Visible;
 
-                if (userInitiated)
+                if (_showUpdateDialog && IsVisible)
                 {
                     var dlg = new UpdateDialog(result) { Owner = this };
                     dlg.ShowDialog();

@@ -25,12 +25,15 @@ jobs:
         id: ver
         shell: pwsh
         run: |
-          if ("${{ github.ref }}" -like "refs/tags/v*") {
-            $tag = "${{ github.ref_name }}"
-            $num = $tag.TrimStart('v')
+          if ($env:GITHUB_REF -like "refs/tags/v*") {
+            $tag = $env:GITHUB_REF_NAME
+            $num = $tag.Substring(1)
           } else {
-            $tag = "v1.0.0-dev"
-            $num = "1.0.0"
+            $num = ([xml](Get-Content src/KeyBridge/KeyBridge.csproj -Raw)).SelectSingleNode("//Version").InnerText
+            $tag = "v$num-dev"
+          }
+          if ($num -notmatch '^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$') {
+            throw "Expected a vX.Y.Z release tag"
           }
           echo "tag=$tag" >> $env:GITHUB_OUTPUT
           echo "num=$num" >> $env:GITHUB_OUTPUT
@@ -38,7 +41,19 @@ jobs:
       - name: Build Release EXE
         shell: pwsh
         run: |
-          dotnet build src/KeyBridge/KeyBridge.csproj -c Release -p:Version=${{ steps.ver.outputs.num }} -p:DebugType=none -p:DebugSymbols=false
+          $version = "${{ steps.ver.outputs.num }}"
+          dotnet build tests/KeyBridge.Tests/KeyBridge.Tests.csproj -c Release "-p:Version=$version"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $exe = (Get-Item "src/KeyBridge/bin/Release/net48/KeyBridge.exe")
+          if ([Reflection.AssemblyName]::GetAssemblyName($exe.FullName).Version.ToString(3) -ne $version -or
+              $exe.VersionInfo.FileVersion -ne "$version.0" -or $exe.VersionInfo.ProductVersion -ne $version) {
+            throw "EXE version does not match release tag"
+          }
+
+      - name: Run offline regression tests
+        shell: pwsh
+        run: |
+          & ./tests/KeyBridge.Tests/bin/Release/net48/KeyBridge.Tests.exe
 
       - name: Package Portable Archive
         shell: pwsh

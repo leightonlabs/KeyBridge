@@ -22,7 +22,7 @@ namespace KeyBridge.Services
         [DllImport("user32.dll", CharSet = CharSet.Auto)]
         private static extern bool DestroyIcon(IntPtr handle);
 
-        public void Initialize(bool initialActive)
+        public void Initialize(bool initialActive, bool installed = true)
         {
             _activeIcon = CreateTrayIcon(isActive: true);
             _pausedIcon = CreateTrayIcon(isActive: false);
@@ -55,20 +55,21 @@ namespace KeyBridge.Services
             };
             _notifyIcon.DoubleClick += (s, e) => ShowRequested?.Invoke();
 
-            UpdateState(initialActive);
+            UpdateState(initialActive, installed);
         }
 
-        public void UpdateState(bool isActive)
+        public void UpdateState(bool isActive, bool installed = true)
         {
             if (_notifyIcon == null) return;
+            isActive &= installed;
             _notifyIcon.Icon = isActive ? _activeIcon : _pausedIcon;
-            _notifyIcon.Text = isActive
+            _notifyIcon.Text = !installed ? "KeyBridge - 键盘监听失败" : isActive
                 ? "KeyBridge - 全局映射运行中"
                 : "KeyBridge - 映射已暂停";
 
             if (_toggleItem != null)
             {
-                _toggleItem.Text = isActive ? "暂停全局映射" : "恢复全局映射";
+                _toggleItem.Text = !installed ? "重试键盘监听" : isActive ? "暂停全局映射" : "恢复全局映射";
                 _toggleItem.Checked = isActive;
             }
         }
