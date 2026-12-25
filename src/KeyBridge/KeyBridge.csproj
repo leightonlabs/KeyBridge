@@ -12,9 +12,8 @@
     <ApplicationIcon>Resources\app.ico</ApplicationIcon>
     <AssemblyName>KeyBridge</AssemblyName>
     <RootNamespace>KeyBridge</RootNamespace>
-    <Version>1.0.1</Version>
-    <AssemblyVersion>1.0.1.0</AssemblyVersion>
-    <FileVersion>1.0.1.0</FileVersion>
+    <Version>1.0.2</Version>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <Product>KeyBridge</Product>
     <Authors>leightonlabs</Authors>
     <Company>leightonlabs</Company>
@@ -33,6 +32,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <InternalsVisibleTo Include="KeyBridge.Tests" />
     <Reference Include="System.Net.Http" />
     <Reference Include="System.Runtime.Serialization" />
     <Reference Include="System.Drawing" />

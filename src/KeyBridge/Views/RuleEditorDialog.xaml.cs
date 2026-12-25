@@ -14,6 +14,7 @@ namespace KeyBridge.Views
     public partial class RuleEditorDialog : Window
     {
         private readonly KeyboardHookEngine _hookEngine;
+        private readonly WindowRecording _recording;
         private readonly List<MappingRule> _existingRules;
         private readonly string _editingRuleId;
 
@@ -27,6 +28,7 @@ namespace KeyBridge.Views
         {
             InitializeComponent();
             _hookEngine = hookEngine;
+            _recording = new WindowRecording(this, hookEngine);
             _existingRules = existingRules ?? new List<MappingRule>();
             _editingRuleId = editingRule?.Id;
 
@@ -68,36 +70,23 @@ namespace KeyBridge.Views
 
         private void StartCapture(string field)
         {
+            StopActiveRecording();
             _activeCaptureField = field;
             UpdateCaptureVisualState();
-
-            _hookEngine.StartRecording(captured =>
+            _recording.Start(key =>
             {
-                Dispatcher.BeginInvoke(new Action(() =>
-                {
-                    if (_activeCaptureField == "Trigger")
-                    {
-                        _trigger = captured;
-                    }
-                    else if (_activeCaptureField == "Target")
-                    {
-                        _target = captured;
-                    }
-
-                    _activeCaptureField = null;
-                    RefreshKeycapDisplays();
-                    UpdateCaptureVisualState();
-                    ValidateInline();
-                }));
+                if (field == "Trigger") _trigger = key;
+                else _target = key;
+                RefreshKeycapDisplays();
+                ValidateInline();
+            }, () =>
+            {
+                _activeCaptureField = null;
+                UpdateCaptureVisualState();
             });
         }
 
-        private void StopActiveRecording()
-        {
-            _activeCaptureField = null;
-            _hookEngine?.StopRecording();
-            UpdateCaptureVisualState();
-        }
+        private void StopActiveRecording() => _recording.Stop();
 
         private void StopRecordButton_Click(object sender, RoutedEventArgs e)
         {
@@ -190,6 +179,12 @@ namespace KeyBridge.Views
             if (_trigger.EqualsCombo(_target))
             {
                 ShowWarning("触发按键与目标输出不能完全相同。");
+                return false;
+            }
+
+            if (_trigger.EqualsCombo(_hookEngine.ToggleHotkey))
+            {
+                ShowWarning($"「{_trigger.DisplayText}」已用作全局暂停快捷键，请先在通用设置中修改。");
                 return false;
             }
 

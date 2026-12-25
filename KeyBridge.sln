@@ -4,6 +4,8 @@ VisualStudioVersion = 17.0.31903.59
 MinimumVisualStudioVersion = 10.0.40219.1
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "KeyBridge", "src\KeyBridge\KeyBridge.csproj", "{B4E2D9C1-7F63-4A5E-9A1C-3D8E6F2A1B4C}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "KeyBridge.Tests", "tests\KeyBridge.Tests\KeyBridge.Tests.csproj", "{6D6D825B-B629-41A9-B803-0E84CF903DBD}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -14,5 +16,12 @@ Global
 		{B4E2D9C1-7F63-4A5E-9A1C-3D8E6F2A1B4C}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{B4E2D9C1-7F63-4A5E-9A1C-3D8E6F2A1B4C}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{B4E2D9C1-7F63-4A5E-9A1C-3D8E6F2A1B4C}.Release|Any CPU.Build.0 = Release|Any CPU
+		{6D6D825B-B629-41A9-B803-0E84CF903DBD}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{6D6D825B-B629-41A9-B803-0E84CF903DBD}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{6D6D825B-B629-41A9-B803-0E84CF903DBD}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{6D6D825B-B629-41A9-B803-0E84CF903DBD}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
 	EndGlobalSection
 EndGlobal

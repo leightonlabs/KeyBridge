@@ -67,7 +67,7 @@ namespace KeyBridge
             _hookEngine.Start(settings);
 
             _trayService = new TrayService();
-            _trayService.Initialize(settings.GlobalEnabled);
+            _trayService.Initialize(settings.GlobalEnabled, _hookEngine.IsHookInstalled);
 
             _mainWindow = new MainWindow(settings, _configService, _hookEngine, _trayService);
             MainWindow = _mainWindow;
@@ -81,13 +81,24 @@ namespace KeyBridge
             }));
             _trayService.ExitRequested += () => Dispatcher.BeginInvoke(new Action(ExitApplication));
 
-            if (startMinimized)
+            if (!startMinimized) _mainWindow.Show();
+            _mainWindow.CheckForUpdatesOnStartup();
+
+            if (!_hookEngine.IsHookInstalled)
             {
-                _trayService.ShowNotification("KeyBridge 已在后台启动", "全局按键映射已就绪，双击托盘图标可打开设置界面。");
+                _trayService.ShowNotification("KeyBridge 键盘监听失败", "请点击主界面映射开关或通过托盘菜单重试。");
             }
-            else
+            else if (startMinimized && _configService.LoadWarning == null)
             {
-                _mainWindow.Show();
+                _trayService.ShowNotification("KeyBridge 已在后台启动", settings.GlobalEnabled
+                    ? "全局按键映射已就绪，双击托盘图标可打开设置界面。"
+                    : "全局映射已暂停，双击托盘图标可打开设置界面。");
+            }
+
+            if (_configService.LoadWarning != null)
+            {
+                if (startMinimized) _trayService.ShowNotification("KeyBridge 配置提示", _configService.LoadWarning);
+                else MessageBox.Show(_mainWindow, _configService.LoadWarning, "KeyBridge", MessageBoxButton.OK, MessageBoxImage.Warning);
             }
         }
 

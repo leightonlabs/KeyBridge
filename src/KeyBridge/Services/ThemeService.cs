@@ -39,7 +39,7 @@ namespace KeyBridge.Services
             if (appResources == null) return;
 
             var dictUri = new Uri(
-                useDark ? "Themes/DarkTheme.xaml" : "Themes/LightTheme.xaml",
+                useDark ? "/KeyBridge;component/Themes/DarkTheme.xaml" : "/KeyBridge;component/Themes/LightTheme.xaml",
                 UriKind.Relative);
 
             var newDict = new ResourceDictionary { Source = dictUri };

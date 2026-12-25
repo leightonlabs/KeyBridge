@@ -26,7 +26,17 @@ namespace KeyBridge.Models
         [DataMember(Order = 6)]
         public bool IsExtended { get; set; }
 
-        public bool IsValid => KeyCode > 0 && !KeyCodeHelper.IsModifierKey(KeyCode);
+        public bool IsValid => KeyCode > 0 && KeyCode < 0xFF && !KeyCodeHelper.IsModifierKey(KeyCode);
+
+        // A recorded navigation VK describes the dedicated key. The keypad equivalent
+        // is normalized to VK_NUMPADn before matching. Only Enter still needs its flag.
+        internal int TriggerId => GetTriggerId(KeyCode, IsExtended, Ctrl, Alt, Shift, Win);
+
+        internal static int GetTriggerId(int vk, bool extended, bool ctrl, bool alt, bool shift, bool win)
+        {
+            return vk | (vk == KeyCodeHelper.VK_RETURN && extended ? 0x100 : 0)
+                | (ctrl ? 0x200 : 0) | (alt ? 0x400 : 0) | (shift ? 0x800 : 0) | (win ? 0x1000 : 0);
+        }
 
         public bool HasModifiers => Ctrl || Alt || Shift || Win;
 
@@ -83,13 +93,7 @@ namespace KeyBridge.Models
 
         public bool EqualsCombo(KeyCombo other)
         {
-            if (other == null) return false;
-            return Ctrl == other.Ctrl
-                && Alt == other.Alt
-                && Shift == other.Shift
-                && Win == other.Win
-                && KeyCode == other.KeyCode
-                && IsExtended == other.IsExtended;
+            return other != null && TriggerId == other.TriggerId;
         }
 
         public override string ToString() => DisplayText;
